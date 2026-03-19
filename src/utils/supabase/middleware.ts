@@ -39,12 +39,10 @@ export const updateSession = async (request: NextRequest) => {
       data: { user },
     } = await supabase.auth.getUser();
 
-    // Redirect to login if user is not authenticated and is trying to access protected routes
-    // But exclude '/' and '/auth'
+    // Redirect to login if user is not authenticated and not already on /auth
     if (
       !user &&
-      !request.nextUrl.pathname.startsWith("/auth") &&
-      request.nextUrl.pathname !== "/"
+      !request.nextUrl.pathname.startsWith("/auth")
     ) {
       return NextResponse.redirect(new URL("/auth", request.url));
     }
