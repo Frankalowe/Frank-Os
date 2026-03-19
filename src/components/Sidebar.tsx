@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { LogOut, LayoutDashboard, Activity, Scale, Wallet, Calendar } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { LayoutDashboard, Activity, Scale, Wallet, Calendar } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { createClient } from "@/utils/supabase/client";
 import { useStore } from "@/store";
 
 const navItems = [
@@ -17,14 +16,7 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
   const { disciplineScore } = useStore();
-  const supabase = createClient();
-
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    router.push("/auth");
-  };
 
   return (
     <div className="hidden md:flex sticky top-0 h-screen w-64 flex-col border-r border-border bg-background px-4 py-8">
@@ -56,7 +48,7 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="mt-auto space-y-4">
+      <div className="mt-auto px-2">
         <div className="flex items-center gap-3 rounded-lg bg-neutral-900 border border-border p-3">
           <div className="flex-1">
             <p className="text-xs font-medium">Discipline Score</p>
@@ -69,14 +61,6 @@ export function Sidebar() {
           </div>
           <span className="text-sm font-bold">{Math.floor(disciplineScore)}</span>
         </div>
-
-        <button 
-          onClick={handleSignOut}
-          className="w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-neutral-500 hover:bg-red-500/10 hover:text-red-500 transition-all uppercase tracking-widest text-[10px] font-bold"
-        >
-          <LogOut className="h-4 w-4" />
-          End Session
-        </button>
       </div>
     </div>
   );

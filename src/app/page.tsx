@@ -3,60 +3,10 @@
 import { Target } from "lucide-react";
 import Link from "next/link";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { createClient } from "@/utils/supabase/client";
 import { useStore } from "@/store";
-import { useEffect } from "react";
 
 export default function Home() {
-  const { 
-    disciplineScore, 
-    fitnessLogs, financeLogs, weightLogs,
-    setFitnessLogs, setFinanceLogs, setWeightLogs 
-  } = useStore();
-  const supabase = createClient();
-
-  useEffect(() => {
-    const fetchAllData = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // Parallel fetch for speed
-      const [fitness, finance, weight] = await Promise.all([
-        supabase.from("daily_missions").select("*").eq("user_id", user.id).eq("mission_type", "workout").order("created_at"),
-        supabase.from("finance_logs").select("*").eq("user_id", user.id).order("created_at"),
-        supabase.from("weight_logs").select("*").eq("user_id", user.id).order("date")
-      ]);
-
-      if (fitness.data) {
-        setFitnessLogs(fitness.data.map((d: any) => ({
-          id: d.id,
-          date: d.created_at,
-          type: d.title,
-          reps: d.current_value
-        })));
-      }
-
-      if (finance.data) {
-        setFinanceLogs(finance.data.map((d: any) => ({
-          id: d.id,
-          date: d.created_at,
-          type: d.type as "income" | "expense",
-          amount: d.amount,
-          description: d.description || ""
-        })));
-      }
-
-      if (weight.data) {
-        setWeightLogs(weight.data.map((d: any) => ({
-          id: d.id,
-          date: d.date,
-          weight: d.weight
-        })));
-      }
-    };
-
-    fetchAllData();
-  }, []);
+  const { disciplineScore, fitnessLogs, financeLogs, weightLogs } = useStore();
 
   const formattedFitnessData = fitnessLogs.slice(-7).map(log => ({
     day: new Date(log.date).toLocaleDateString('en-US', { weekday: 'short' }),
@@ -72,6 +22,7 @@ export default function Home() {
     day: new Date(log.date).toLocaleDateString('en-US', { weekday: 'short' }),
     weight: log.weight
   }));
+
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-6 md:space-y-8 pb-24">
       {/* 1. Frank OS Briefing Widget */}
@@ -86,11 +37,21 @@ export default function Home() {
       </div>
 
       {/* 2. Discipline Score */}
-      <div className="border border-border bg-neutral-900/40 rounded-2xl p-6 flex flex-col justify-between shadow-xl">
-        <div className="flex flex-col items-center justify-center text-center">
+      <div className="border border-border bg-neutral-900/40 rounded-2xl p-6 md:p-8 flex flex-col justify-between shadow-xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/5 blur-[100px] rounded-full"></div>
+        <div className="flex flex-col items-center justify-center text-center relative z-10">
           <h3 className="text-sm font-medium text-neutral-400 mb-2 tracking-wide uppercase">Discipline Score</h3>
           <div className="text-8xl font-black tracking-tight flex items-baseline gap-2">
             {Math.floor(disciplineScore)}<span className="text-2xl text-neutral-500 font-medium tracking-normal">/ 100</span>
+          </div>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <span className="text-[10px] font-bold uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 px-3 py-1.5 rounded-full flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Rule Engine Active
+            </span>
+            <span className="text-[10px] font-bold uppercase tracking-widest bg-neutral-900 border border-border text-neutral-500 px-3 py-1.5 rounded-full">
+              Automated Tracking
+            </span>
           </div>
         </div>
       </div>

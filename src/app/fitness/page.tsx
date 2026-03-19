@@ -1,83 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { Activity, Plus, TrendingUp, CheckCircle2, Dumbbell } from "lucide-react";
-
-import { createClient } from "@/utils/supabase/client";
+import { Activity, Plus, TrendingUp, CheckCircle2, Dumbbell, Pencil, Trash2, X, Check } from "lucide-react";
 import { useStore } from "@/store";
-import { useEffect } from "react";
 
 export default function FitnessPage() {
   const [exercise, setExercise] = useState("Pushups");
   const [reps, setReps] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { addFitnessLog, fitnessLogs, setFitnessLogs } = useStore();
-  const supabase = createClient();
-
-  useEffect(() => {
-    const fetchLogs = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from("daily_missions")
-        .select("*")
-        .eq("mission_type", "workout")
-        .order("created_at", { ascending: false });
-
-      if (data) {
-        setFitnessLogs(data.map((d: any) => ({
-          id: d.id,
-          date: d.created_at,
-          type: d.title,
-          reps: d.current_value
-        })));
-      }
-    };
-    fetchLogs();
-  }, []);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editType, setEditType] = useState("");
+  const [editReps, setEditReps] = useState("");
+  const { addFitnessLog, editFitnessLog, deleteFitnessLog, fitnessLogs } = useStore();
 
   const handleLogWorkout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reps) return;
-
     setIsSubmitting(true);
-    
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        alert("Authentication required for administrative data entry.");
-        return;
-      }
+    addFitnessLog(exercise, parseInt(reps, 10));
+    setIsSubmitting(false);
+    setReps("");
+  };
 
-      const newReps = parseInt(reps, 10);
-      const { data, error } = await supabase
-        .from("daily_missions")
-        .insert({
-          user_id: user.id,
-          mission_type: "workout",
-          title: exercise,
-          current_value: newReps,
-          completed: true
-        })
-        .select()
-        .single();
+  const startEdit = (id: string, type: string, reps: number) => {
+    setEditingId(id);
+    setEditType(type);
+    setEditReps(reps.toString());
+  };
 
-      if (error) throw error;
-
-      if (data) {
-        addFitnessLog({
-          id: data.id,
-          date: data.created_at,
-          type: data.title,
-          reps: data.current_value
-        });
-      }
-    } catch (err: any) {
-      alert(`Sync Error: ${err.message}`);
-    } finally {
-      setIsSubmitting(false);
-      setReps("");
+  const saveEdit = () => {
+    if (editingId && editReps) {
+      editFitnessLog(editingId, editType, parseInt(editReps, 10));
+      setEditingId(null);
     }
   };
 
@@ -97,28 +51,15 @@ export default function FitnessPage() {
         </div>
       </div>
 
-      <div className="p-4 rounded-xl bg-neutral-900/50 border border-border">
-        <p className="text-sm text-neutral-500 leading-relaxed font-medium">
-          {fitnessLogs.length === 0
-            ? "Awaiting your first workout log to initialize metrics."
-            : `You have logged ${fitnessLogs.length} workouts so far. Keep building that discipline.`
-          }
-        </p>
-      </div>
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Log Workout Card */}
         <div className="rounded-2xl border border-border bg-card p-6 shadow-xl relative overflow-hidden group">
           <div className="absolute top-0 left-0 w-full h-1 bg-neutral-800 transition-colors group-hover:bg-cyan-500"></div>
-          <h2 className="text-lg font-semibold mb-6 flex items-center gap-2">
-            Log New Set
-          </h2>
+          <h2 className="text-lg font-semibold mb-6">Log New Set</h2>
           
           <form onSubmit={handleLogWorkout} className="space-y-4">
             <div>
-              <label className="text-xs font-medium text-neutral-500 uppercase tracking-wider mb-2 block">
-                Exercise Type
-              </label>
+              <label className="text-xs font-medium text-neutral-500 uppercase tracking-wider mb-2 block">Exercise Type</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <Dumbbell className="w-4 h-4 text-neutral-500" />
@@ -139,9 +80,7 @@ export default function FitnessPage() {
             </div>
 
             <div>
-              <label className="text-xs font-medium text-neutral-500 uppercase tracking-wider mb-2 block">
-                Amount / Reps
-              </label>
+              <label className="text-xs font-medium text-neutral-500 uppercase tracking-wider mb-2 block">Amount / Reps</label>
               <input
                 type="number"
                 value={reps}
@@ -156,14 +95,7 @@ export default function FitnessPage() {
               disabled={isSubmitting || !reps}
               className="w-full bg-white text-black font-bold rounded-xl py-3 flex items-center justify-center gap-2 hover:bg-neutral-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-2"
             >
-              {isSubmitting ? (
-                "Logging..."
-              ) : (
-                <>
-                  <Plus className="w-5 h-5" />
-                  Submit Log
-                </>
-              )}
+              {isSubmitting ? "Logging..." : (<><Plus className="w-5 h-5" /> Submit Log</>)}
             </button>
           </form>
         </div>
@@ -171,42 +103,106 @@ export default function FitnessPage() {
         {/* Stats Card */}
         <div className="rounded-2xl border border-border bg-card p-6 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 left-0 w-full h-1 bg-emerald-500"></div>
-          <h2 className="text-lg font-semibold mb-6 flex items-center gap-2">
-            Current Progress
-          </h2>
+          <h2 className="text-lg font-semibold mb-6">Current Progress</h2>
           
           <div className="space-y-8">
-            <div>
-              <div className="flex justify-between text-sm mb-3">
-                <span className="text-neutral-400">Today&apos;s Target</span>
-                <span className="font-bold flex items-baseline gap-1 text-neutral-500">
-                  0 <span className="text-neutral-600 text-xs font-medium">/ 0</span>
-                </span>
-              </div>
-              <div className="h-2 w-full bg-neutral-800 rounded-full overflow-hidden">
-                <div className="h-full bg-emerald-400 w-[0%] rounded-full" />
-              </div>
-            </div>
+            {(() => {
+              const today = new Date().toDateString();
+              const todaysReps = fitnessLogs
+                .filter(log => new Date(log.date).toDateString() === today)
+                .reduce((sum, log) => sum + log.reps, 0);
+              const dailyTarget = 60;
+              const progressPct = Math.min(100, Math.round((todaysReps / dailyTarget) * 100));
+              const totalReps = fitnessLogs.reduce((sum, log) => sum + log.reps, 0);
 
-            <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border">
-              <div>
-                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Consistency</p>
-                <p className="text-2xl font-bold flex items-center gap-2 text-neutral-500">
-                  <TrendingUp className="w-5 h-5 text-neutral-600" />
-                  {fitnessLogs.length} Sessions
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Status</p>
-                <div className="flex items-center gap-2 text-neutral-500 font-medium mt-1">
-                  <CheckCircle2 className="w-5 h-5 text-neutral-600" />
-                  Awaiting Data
-                </div>
-              </div>
-            </div>
+              return (
+                <>
+                  <div>
+                    <div className="flex justify-between text-sm mb-3">
+                      <span className="text-neutral-400">Today&apos;s Reps</span>
+                      <span className="font-bold flex items-baseline gap-1">
+                        {todaysReps} <span className="text-neutral-600 text-xs font-medium">/ {dailyTarget}</span>
+                      </span>
+                    </div>
+                    <div className="h-2 w-full bg-neutral-800 rounded-full overflow-hidden">
+                      <div className="h-full bg-emerald-400 rounded-full transition-all duration-500" style={{ width: `${progressPct}%` }} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border">
+                    <div>
+                      <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Total Reps</p>
+                      <p className="text-2xl font-bold flex items-center gap-2">
+                        <TrendingUp className="w-5 h-5 text-emerald-500" />
+                        {totalReps.toLocaleString()}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Sessions</p>
+                      <div className="flex items-center gap-2 font-medium mt-1">
+                        <CheckCircle2 className={`w-5 h-5 ${fitnessLogs.length > 0 ? 'text-emerald-500' : 'text-neutral-600'}`} />
+                        {fitnessLogs.length > 0 ? `${fitnessLogs.length} Logged` : "Awaiting Data"}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       </div>
+
+      {/* Record History */}
+      {fitnessLogs.length > 0 && (
+        <div className="rounded-2xl border border-border bg-card p-6 shadow-xl">
+          <h2 className="text-lg font-semibold mb-4">Workout History</h2>
+          <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2">
+            {[...fitnessLogs].reverse().map(log => (
+              <div key={log.id} className="flex items-center justify-between p-3 rounded-xl bg-neutral-900/50 border border-border group hover:border-neutral-700 transition-colors">
+                {editingId === log.id ? (
+                  <div className="flex items-center gap-3 flex-1">
+                    <select
+                      value={editType}
+                      onChange={(e) => setEditType(e.target.value)}
+                      className="bg-neutral-800 border border-border rounded-lg px-3 py-1.5 text-sm text-white font-medium appearance-none"
+                    >
+                      {exerciseOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                    <input
+                      type="number"
+                      value={editReps}
+                      onChange={(e) => setEditReps(e.target.value)}
+                      className="w-20 bg-neutral-800 border border-border rounded-lg px-3 py-1.5 text-sm text-white font-medium"
+                    />
+                    <button onClick={saveEdit} className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 transition-colors">
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setEditingId(null)} className="p-1.5 rounded-lg bg-neutral-800 text-neutral-400 hover:text-white transition-colors">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-3">
+                      <div className="w-2 h-2 rounded-full bg-cyan-400"></div>
+                      <span className="text-sm font-medium">{log.type}</span>
+                      <span className="text-sm text-neutral-500">×{log.reps}</span>
+                      <span className="text-xs text-neutral-600">{new Date(log.date).toLocaleDateString()}</span>
+                    </div>
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <button onClick={() => startEdit(log.id, log.type, log.reps)} className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-500 hover:text-white transition-all">
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => deleteFitnessLog(log.id)} className="p-1.5 rounded-lg hover:bg-red-500/20 text-neutral-500 hover:text-red-400 transition-all">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
