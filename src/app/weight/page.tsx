@@ -2,26 +2,23 @@
 
 import { useState } from "react";
 import { Scale, Plus, History, ArrowDown } from "lucide-react";
-
+import { useStore } from "@/store";
 
 export default function WeightPage() {
   const [weight, setWeight] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { addWeightLog, weightLogs } = useStore();
 
-  // For Frank OS prototype validation
   const handleLogWeight = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!weight) return;
 
     setIsSubmitting(true);
+    addWeightLog(parseFloat(weight));
+    await new Promise(resolve => setTimeout(resolve, 300));
     
-    // Simulate auth user delay
-    await new Promise(resolve => setTimeout(resolve, 800));
-    
-    // For local prototype without active RLS, we simulate success
     setIsSubmitting(false);
     setWeight("");
-    alert("Frank OS: Weight logged successfully. Insights updated.");
   };
 
   return (
@@ -85,20 +82,27 @@ export default function WeightPage() {
           <div className="space-y-4">
             <div className="p-4 rounded-xl bg-neutral-900/50 border border-border">
               <p className="text-sm text-neutral-500 leading-relaxed font-medium">
-                Awaiting initial log entries to generate trend insights and establish body composition targets.
+                {weightLogs.length === 0 
+                  ? "Awaiting initial log entries to generate trend insights and establish body composition targets."
+                  : `Average recorded weight: ${(weightLogs.reduce((a, b) => a + b.weight, 0) / weightLogs.length).toFixed(1)} kg over ${weightLogs.length} days.`
+                }
               </p>
             </div>
             
-            <div className="grid grid-cols-2 gap-4 pt-2 opacity-50 grayscale pointer-events-none">
+            <div className={`grid grid-cols-2 gap-4 pt-2 ${weightLogs.length === 0 ? "opacity-50 grayscale pointer-events-none" : ""}`}>
                <div className="p-4 rounded-xl border border-border bg-neutral-900/50 flex flex-col items-center justify-center">
                  <ArrowDown className="w-5 h-5 text-neutral-500 mb-1" />
-                 <span className="text-2xl font-bold text-neutral-600">--</span>
+                 <span className="text-2xl font-bold text-neutral-600">
+                    {weightLogs.length > 0 ? (weightLogs[weightLogs.length - 1].weight - 70).toFixed(1) : "--"}
+                 </span>
                  <span className="text-xs text-neutral-600 uppercase tracking-wider mt-1">Kg to Goal</span>
                </div>
                <div className="p-4 rounded-xl border border-border bg-neutral-900/50 flex flex-col items-center justify-center">
                  <History className="w-5 h-5 text-neutral-500 mb-1" />
-                 <span className="text-2xl font-bold text-neutral-600">--</span>
-                 <span className="text-xs text-neutral-600 uppercase tracking-wider mt-1">Current Avg</span>
+                 <span className="text-2xl font-bold text-neutral-600">
+                    {weightLogs.length > 0 ? weightLogs[weightLogs.length - 1].weight.toFixed(1) : "--"}
+                 </span>
+                 <span className="text-xs text-neutral-600 uppercase tracking-wider mt-1">Current Wgt</span>
                </div>
             </div>
           </div>

@@ -3,10 +3,13 @@
 import { useState } from "react";
 import { Activity, Plus, TrendingUp, CheckCircle2, Dumbbell } from "lucide-react";
 
+import { useStore } from "@/store";
+
 export default function FitnessPage() {
   const [exercise, setExercise] = useState("Pushups");
   const [reps, setReps] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { addFitnessLog, fitnessLogs } = useStore();
 
   // In a real application we would handle authenticated sessions securely
   // For Frank OS prototype, we bypass RLS or execute mock operations
@@ -15,13 +18,11 @@ export default function FitnessPage() {
     if (!reps) return;
 
     setIsSubmitting(true);
-    
-    // Mock simulation of Frank OS storing data
-    await new Promise(resolve => setTimeout(resolve, 800));
+    addFitnessLog(exercise, parseInt(reps, 10));
+    // await new Promise(resolve => setTimeout(resolve, 300)); // Removed mock timeout
 
     setIsSubmitting(false);
     setReps("");
-    alert(`Frank OS: ${reps} ${exercise} logged successfully. Discipline score increased.`);
   };
 
   const exerciseOptions = ["Pushups", "Crunches", "Squats", "Pull-ups", "Burpees", "Plank (Seconds)", "Running (km)"];
@@ -38,6 +39,15 @@ export default function FitnessPage() {
         <div className="text-sm font-medium text-neutral-400 bg-neutral-900 px-4 py-2 rounded-full border border-border">
           Weekly Target: <span className="text-white font-bold">300 Reps</span>
         </div>
+      </div>
+
+      <div className="p-4 rounded-xl bg-neutral-900/50 border border-border">
+        <p className="text-sm text-neutral-500 leading-relaxed font-medium">
+          {fitnessLogs.length === 0
+            ? "Awaiting your first workout log to initialize metrics."
+            : `You have logged ${fitnessLogs.length} workouts so far. Keep building that discipline.`
+          }
+        </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -127,7 +137,7 @@ export default function FitnessPage() {
                 <p className="text-xs text-neutral-500 uppercase tracking-wider mb-2">Consistency</p>
                 <p className="text-2xl font-bold flex items-center gap-2 text-neutral-500">
                   <TrendingUp className="w-5 h-5 text-neutral-600" />
-                  0 Days
+                  {fitnessLogs.length} Sessions
                 </p>
               </div>
               <div>

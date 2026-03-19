@@ -3,12 +3,25 @@
 import { Target, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-
-const dummyFitnessData: { day: string; pushups: number }[] = [];
-const dummyFinanceData: { day: string; spent: number }[] = [];
-const dummyWeightData: { day: string; weight: number }[] = [];
+import { useStore } from "@/store";
 
 export default function Home() {
+  const { disciplineScore, fitnessLogs, financeLogs, weightLogs } = useStore();
+
+  const formattedFitnessData = fitnessLogs.slice(-7).map(log => ({
+    day: new Date(log.date).toLocaleDateString('en-US', { weekday: 'short' }),
+    pushups: log.reps
+  }));
+
+  const formattedFinanceData = financeLogs.slice(-7).map(log => ({
+    day: new Date(log.date).toLocaleDateString('en-US', { weekday: 'short' }),
+    spent: log.type === 'expense' ? log.amount : 0
+  }));
+
+  const formattedWeightData = weightLogs.slice(-7).map(log => ({
+    day: new Date(log.date).toLocaleDateString('en-US', { weekday: 'short' }),
+    weight: log.weight
+  }));
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-6 md:space-y-8 pb-24">
       {/* 1. Frank OS Briefing Widget */}
@@ -29,7 +42,7 @@ export default function Home() {
           <div>
             <h3 className="text-sm font-medium text-neutral-400 mb-1 tracking-wide uppercase">Discipline Score</h3>
             <div className="text-6xl font-black tracking-tight flex items-baseline gap-2">
-              0<span className="text-xl text-neutral-500 font-medium tracking-normal">/ 100</span>
+              {Math.floor(disciplineScore)}<span className="text-xl text-neutral-500 font-medium tracking-normal">/ 100</span>
             </div>
           </div>
           <div className="mt-8 space-y-3">
@@ -61,9 +74,9 @@ export default function Home() {
         <div className="rounded-2xl border border-border bg-card p-6 shadow-xl flex flex-col">
           <h4 className="text-sm font-semibold mb-6 text-cyan-500 tracking-wide uppercase flex items-center gap-2">Fitness</h4>
           <div className="flex-1 min-h-[160px] w-full ml-[-20px] flex items-center justify-center text-neutral-600 text-xs">
-            {dummyFitnessData.length > 0 ? (
+            {formattedFitnessData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={dummyFitnessData}>
+                <LineChart data={formattedFitnessData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#222" vertical={false} />
                   <XAxis dataKey="day" stroke="#666" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis stroke="#666" fontSize={12} tickLine={false} axisLine={false} width={35} />
@@ -82,9 +95,9 @@ export default function Home() {
         <div className="rounded-2xl border border-border bg-card p-6 shadow-xl flex flex-col">
           <h4 className="text-sm font-semibold mb-6 text-emerald-500 tracking-wide uppercase">Finance</h4>
           <div className="flex-1 min-h-[160px] w-full ml-[-20px] flex items-center justify-center text-neutral-600 text-xs">
-            {dummyFinanceData.length > 0 ? (
+            {formattedFinanceData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dummyFinanceData}>
+                <BarChart data={formattedFinanceData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#222" vertical={false} />
                   <XAxis dataKey="day" stroke="#666" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis stroke="#666" fontSize={12} tickLine={false} axisLine={false} width={35} />
@@ -104,9 +117,9 @@ export default function Home() {
         <div className="rounded-2xl border border-border bg-card p-6 shadow-xl flex flex-col">
           <h4 className="text-sm font-semibold mb-6 text-purple-400 tracking-wide uppercase">Weight (kg)</h4>
           <div className="flex-1 min-h-[160px] w-full ml-[-20px] flex items-center justify-center text-neutral-600 text-xs">
-            {dummyWeightData.length > 0 ? (
+            {formattedWeightData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={dummyWeightData}>
+                <LineChart data={formattedWeightData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#222" vertical={false} />
                   <XAxis dataKey="day" stroke="#666" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis stroke="#666" fontSize={12} tickLine={false} axisLine={false} width={35} domain={['dataMin - 1', 'dataMax + 1']} />

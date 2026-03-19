@@ -2,28 +2,26 @@
 
 import { useState } from "react";
 import { Wallet, Plus, TrendingDown, TrendingUp } from "lucide-react";
-
+import { useStore } from "@/store";
 
 export default function FinancePage() {
   const [type, setType] = useState<"expense" | "income">("expense");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { addFinanceLog, financeLogs } = useStore();
 
   const handleLogTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!amount || !description) return;
 
     setIsSubmitting(true);
-    
-    // Simulate Supabase insert (delay)
-    // await supabase.from('finance_logs').insert({ type, amount: parseFloat(amount), description });
-    await new Promise(resolve => setTimeout(resolve, 800));
+    addFinanceLog(type, parseFloat(amount), description);
+    await new Promise(resolve => setTimeout(resolve, 300));
 
     setIsSubmitting(false);
     setAmount("");
     setDescription("");
-    alert(`Frank OS: ${type === 'income' ? 'Income' : 'Expense'} logged. Discipline score updated.`);
   };
 
   return (
@@ -125,23 +123,30 @@ export default function FinancePage() {
               <div className="flex justify-between text-sm mb-3">
                 <span className="text-neutral-400">Total Spent</span>
                 <span className="font-bold flex items-baseline gap-1">
-                  LKR 0 <span className="text-neutral-500 text-xs font-medium">/ week</span>
+                  LKR {financeLogs.filter(l => l.type === 'expense').reduce((acc, curr) => acc + curr.amount, 0).toLocaleString()} <span className="text-neutral-500 text-xs font-medium">/ week</span>
                 </span>
               </div>
               <div className="h-2 w-full bg-neutral-800 rounded-full overflow-hidden">
-                <div className="h-full bg-red-500 w-[0%] rounded-full" />
+                <div 
+                  className="h-full bg-red-500 rounded-full" 
+                  style={{ width: `${Math.min(100, (financeLogs.filter(l => l.type === 'expense').reduce((a, b) => a + b.amount, 0) / 3000) * 100)}%` }}
+                />
               </div>
             </div>
             
             <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border">
                <div className="p-4 rounded-xl border border-border bg-neutral-900/50 flex flex-col items-center justify-center">
                  <TrendingDown className="w-5 h-5 text-red-500/50 mb-1" />
-                 <span className="text-2xl font-bold text-neutral-500">LKR 0</span>
+                 <span className="text-2xl font-bold text-neutral-500">
+                   LKR {financeLogs.filter(l => l.type === 'expense').reduce((acc, curr) => acc + curr.amount, 0).toLocaleString()}
+                 </span>
                  <span className="text-[10px] text-neutral-500 uppercase tracking-wider mt-1 text-center">Spent</span>
                </div>
                <div className="p-4 rounded-xl border border-border bg-neutral-900/50 flex flex-col items-center justify-center">
                  <TrendingUp className="w-5 h-5 text-emerald-500/50 mb-1" />
-                 <span className="text-2xl font-bold text-neutral-500">LKR 0</span>
+                 <span className="text-2xl font-bold text-neutral-500">
+                   LKR {financeLogs.filter(l => l.type === 'income').reduce((acc, curr) => acc + curr.amount, 0).toLocaleString()}
+                 </span>
                  <span className="text-[10px] text-neutral-500 uppercase tracking-wider mt-1 text-center">Income</span>
                </div>
             </div>
