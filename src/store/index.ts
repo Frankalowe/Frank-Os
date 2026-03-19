@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-type FitnessLog = { id: string; date: string; type: string; reps: number };
-type FinanceLog = { id: string; date: string; type: 'income' | 'expense'; amount: number; description: string };
-type WeightLog = { id: string; date: string; weight: number };
+export type FitnessLog = { id: string; date: string; type: string; reps: number };
+export type FinanceLog = { id: string; date: string; type: 'income' | 'expense'; amount: number; description: string };
+export type WeightLog = { id: string; date: string; weight: number };
 
 interface FrankOSState {
   disciplineScore: number;
@@ -11,9 +11,14 @@ interface FrankOSState {
   financeLogs: FinanceLog[];
   weightLogs: WeightLog[];
   
-  addFitnessLog: (type: string, reps: number) => void;
-  addFinanceLog: (type: 'income' | 'expense', amount: number, description: string) => void;
-  addWeightLog: (weight: number) => void;
+  setFitnessLogs: (logs: FitnessLog[]) => void;
+  setFinanceLogs: (logs: FinanceLog[]) => void;
+  setWeightLogs: (logs: WeightLog[]) => void;
+  
+  addFitnessLog: (log: FitnessLog) => void;
+  addFinanceLog: (log: FinanceLog) => void;
+  addWeightLog: (log: WeightLog) => void;
+  
   clearData: () => void;
 }
 
@@ -25,35 +30,35 @@ export const useStore = create<FrankOSState>()(
       financeLogs: [],
       weightLogs: [],
 
-      addFitnessLog: (type, reps) => set((state) => {
-        const newLog = { id: Date.now().toString(), date: new Date().toISOString(), type, reps };
-        return { 
-          fitnessLogs: [...state.fitnessLogs, newLog],
-          disciplineScore: Math.min(100, state.disciplineScore + (reps / 10)) // simple rule engine
-        };
-      }),
+      setFitnessLogs: (fitnessLogs) => set((state) => ({ 
+        fitnessLogs,
+        // Recalculate score based on current data if needed, or fetch from profiles
+      })),
+      setFinanceLogs: (financeLogs) => set({ financeLogs }),
+      setWeightLogs: (weightLogs) => set({ weightLogs }),
 
-      addFinanceLog: (type, amount, description) => set((state) => {
-        const newLog = { id: Date.now().toString(), date: new Date().toISOString(), type, amount, description };
+      addFitnessLog: (log) => set((state) => ({ 
+        fitnessLogs: [...state.fitnessLogs, log],
+        disciplineScore: Math.min(100, state.disciplineScore + (log.reps / 10))
+      })),
+
+      addFinanceLog: (log) => set((state) => {
         let newScore = state.disciplineScore;
-        if (type === 'expense' && amount > 10) { // penalty for high expense
+        if (log.type === 'expense' && log.amount > 10) {
           newScore -= 5;
-        } else if (type === 'income') {
+        } else if (log.type === 'income') {
           newScore += 5;
         }
         return {
-          financeLogs: [...state.financeLogs, newLog],
+          financeLogs: [...state.financeLogs, log],
           disciplineScore: Math.min(100, Math.max(0, newScore))
         };
       }),
 
-      addWeightLog: (weight) => set((state) => {
-        const newLog = { id: Date.now().toString(), date: new Date().toISOString(), weight };
-        return {
-          weightLogs: [...state.weightLogs, newLog],
-          disciplineScore: Math.min(100, state.disciplineScore + 2)
-        };
-      }),
+      addWeightLog: (log) => set((state) => ({
+        weightLogs: [...state.weightLogs, log],
+        disciplineScore: Math.min(100, state.disciplineScore + 2)
+      })),
 
       clearData: () => set({ disciplineScore: 0, fitnessLogs: [], financeLogs: [], weightLogs: [] })
     }),

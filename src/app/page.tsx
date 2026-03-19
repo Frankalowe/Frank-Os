@@ -1,12 +1,62 @@
 "use client";
 
-import { Target, CheckCircle2 } from "lucide-react";
+import { Target } from "lucide-react";
 import Link from "next/link";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { createClient } from "@/utils/supabase/client";
 import { useStore } from "@/store";
+import { useEffect } from "react";
 
 export default function Home() {
-  const { disciplineScore, fitnessLogs, financeLogs, weightLogs } = useStore();
+  const { 
+    disciplineScore, 
+    fitnessLogs, financeLogs, weightLogs,
+    setFitnessLogs, setFinanceLogs, setWeightLogs 
+  } = useStore();
+  const supabase = createClient();
+
+  useEffect(() => {
+    const fetchAllData = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Parallel fetch for speed
+      const [fitness, finance, weight] = await Promise.all([
+        supabase.from("daily_missions").select("*").eq("user_id", user.id).eq("mission_type", "workout").order("created_at"),
+        supabase.from("finance_logs").select("*").eq("user_id", user.id).order("created_at"),
+        supabase.from("weight_logs").select("*").eq("user_id", user.id).order("date")
+      ]);
+
+      if (fitness.data) {
+        setFitnessLogs(fitness.data.map((d: any) => ({
+          id: d.id,
+          date: d.created_at,
+          type: d.title,
+          reps: d.current_value
+        })));
+      }
+
+      if (finance.data) {
+        setFinanceLogs(finance.data.map((d: any) => ({
+          id: d.id,
+          date: d.created_at,
+          type: d.type as "income" | "expense",
+          amount: d.amount,
+          description: d.description || ""
+        })));
+      }
+
+      if (weight.data) {
+        setWeightLogs(weight.data.map((d: any) => ({
+          id: d.id,
+          date: d.date,
+          weight: d.weight
+        })));
+      }
+    };
+
+    fetchAllData();
+  }, []);
 
   const formattedFitnessData = fitnessLogs.slice(-7).map(log => ({
     day: new Date(log.date).toLocaleDateString('en-US', { weekday: 'short' }),
@@ -30,38 +80,17 @@ export default function Home() {
         <h2 className="text-xs md:text-sm font-bold text-cyan-400 tracking-wider uppercase mb-4">Frank OS Morning Briefing</h2>
         <p className="text-lg md:text-xl leading-relaxed text-neutral-500">
           Good morning Frank. Tracking systems are online. 
-          Awaiting input for daily targets, sleep data, and weight logs. 
+          Awaiting input for sleep data, health metrics, and workflow efficiency. 
           Establish your consistency streak by submitting your first entry.
         </p>
       </div>
 
-      {/* 2. Discipline Score & Daily Missions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Discipline Score */}
-        <div className="col-span-1 border border-border bg-neutral-900/40 rounded-2xl p-6 flex flex-col justify-between shadow-xl">
-          <div>
-            <h3 className="text-sm font-medium text-neutral-400 mb-1 tracking-wide uppercase">Discipline Score</h3>
-            <div className="text-6xl font-black tracking-tight flex items-baseline gap-2">
-              {Math.floor(disciplineScore)}<span className="text-xl text-neutral-500 font-medium tracking-normal">/ 100</span>
-            </div>
-          </div>
-          <div className="mt-8 space-y-3">
-            <div className="flex items-center justify-center p-3 text-sm text-neutral-600 bg-neutral-900 rounded-lg border border-border">
-              Frank OS: Metrics pending initialization.
-            </div>
-          </div>
-        </div>
-
-        {/* Daily Missions */}
-        <div className="col-span-1 md:col-span-2 border border-border bg-neutral-900/40 rounded-2xl p-6 shadow-xl">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="font-semibold text-lg tracking-wide">Daily Targets</h3>
-            <span className="text-xs font-bold px-2.5 py-1 rounded bg-neutral-900 border border-border text-neutral-400">0 / 0 COMPLETED</span>
-          </div>
-          
-          <div className="space-y-3 flex flex-col items-center justify-center py-6">
-            <CheckCircle2 className="w-12 h-12 text-neutral-800 mb-4" />
-            <p className="text-neutral-500 text-sm font-medium">No missions currently assigned.</p>
+      {/* 2. Discipline Score */}
+      <div className="border border-border bg-neutral-900/40 rounded-2xl p-6 flex flex-col justify-between shadow-xl">
+        <div className="flex flex-col items-center justify-center text-center">
+          <h3 className="text-sm font-medium text-neutral-400 mb-2 tracking-wide uppercase">Discipline Score</h3>
+          <div className="text-8xl font-black tracking-tight flex items-baseline gap-2">
+            {Math.floor(disciplineScore)}<span className="text-2xl text-neutral-500 font-medium tracking-normal">/ 100</span>
           </div>
         </div>
       </div>

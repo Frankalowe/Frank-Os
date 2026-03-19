@@ -1,24 +1,75 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Scale, Plus, History, ArrowDown } from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
 import { useStore } from "@/store";
 
 export default function WeightPage() {
   const [weight, setWeight] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { addWeightLog, weightLogs } = useStore();
+  const { addWeightLog, weightLogs, setWeightLogs } = useStore();
+  const supabase = createClient();
+
+  useEffect(() => {
+    const fetchLogs = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from("weight_logs")
+        .select("*")
+        .order("date", { ascending: false });
+
+      if (data) {
+        setWeightLogs(data.map((d: any) => ({
+          id: d.id,
+          date: d.date,
+          weight: d.weight
+        })));
+      }
+    };
+    fetchLogs();
+  }, []);
 
   const handleLogWeight = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!weight) return;
 
     setIsSubmitting(true);
-    addWeightLog(parseFloat(weight));
-    await new Promise(resolve => setTimeout(resolve, 300));
     
-    setIsSubmitting(false);
-    setWeight("");
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        alert("Verification required for medical data entry.");
+        return;
+      }
+
+      const val = parseFloat(weight);
+      const { data, error } = await supabase
+        .from("weight_logs")
+        .insert({
+          user_id: user.id,
+          weight: val
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        addWeightLog({
+          id: data.id,
+          date: data.date,
+          weight: data.weight
+        });
+      }
+    } catch (err: any) {
+      alert(`Sync Error: ${err.message}`);
+    } finally {
+      setIsSubmitting(false);
+      setWeight("");
+    }
   };
 
   return (

@@ -3,26 +3,82 @@
 import { useState } from "react";
 import { Activity, Plus, TrendingUp, CheckCircle2, Dumbbell } from "lucide-react";
 
+import { createClient } from "@/utils/supabase/client";
 import { useStore } from "@/store";
+import { useEffect } from "react";
 
 export default function FitnessPage() {
   const [exercise, setExercise] = useState("Pushups");
   const [reps, setReps] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { addFitnessLog, fitnessLogs } = useStore();
+  const { addFitnessLog, fitnessLogs, setFitnessLogs } = useStore();
+  const supabase = createClient();
 
-  // In a real application we would handle authenticated sessions securely
-  // For Frank OS prototype, we bypass RLS or execute mock operations
+  useEffect(() => {
+    const fetchLogs = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from("daily_missions")
+        .select("*")
+        .eq("mission_type", "workout")
+        .order("created_at", { ascending: false });
+
+      if (data) {
+        setFitnessLogs(data.map((d: any) => ({
+          id: d.id,
+          date: d.created_at,
+          type: d.title,
+          reps: d.current_value
+        })));
+      }
+    };
+    fetchLogs();
+  }, []);
+
   const handleLogWorkout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reps) return;
 
     setIsSubmitting(true);
-    addFitnessLog(exercise, parseInt(reps, 10));
-    // await new Promise(resolve => setTimeout(resolve, 300)); // Removed mock timeout
+    
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        alert("Authentication required for administrative data entry.");
+        return;
+      }
 
-    setIsSubmitting(false);
-    setReps("");
+      const newReps = parseInt(reps, 10);
+      const { data, error } = await supabase
+        .from("daily_missions")
+        .insert({
+          user_id: user.id,
+          mission_type: "workout",
+          title: exercise,
+          current_value: newReps,
+          completed: true
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        addFitnessLog({
+          id: data.id,
+          date: data.created_at,
+          type: data.title,
+          reps: data.current_value
+        });
+      }
+    } catch (err: any) {
+      alert(`Sync Error: ${err.message}`);
+    } finally {
+      setIsSubmitting(false);
+      setReps("");
+    }
   };
 
   const exerciseOptions = ["Pushups", "Crunches", "Squats", "Pull-ups", "Burpees", "Plank (Seconds)", "Running (km)"];

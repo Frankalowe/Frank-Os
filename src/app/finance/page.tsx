@@ -2,26 +2,84 @@
 
 import { useState } from "react";
 import { Wallet, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
 import { useStore } from "@/store";
+import { useEffect } from "react";
 
 export default function FinancePage() {
   const [type, setType] = useState<"expense" | "income">("expense");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { addFinanceLog, financeLogs } = useStore();
+  const { addFinanceLog, financeLogs, setFinanceLogs } = useStore();
+  const supabase = createClient();
+
+  useEffect(() => {
+    const fetchLogs = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data, error } = await supabase
+        .from("finance_logs")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (data) {
+        setFinanceLogs(data.map((d: any) => ({
+          id: d.id,
+          date: d.created_at,
+          type: d.type as "income" | "expense",
+          amount: d.amount,
+          description: d.description || ""
+        })));
+      }
+    };
+    fetchLogs();
+  }, []);
 
   const handleLogTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!amount || !description) return;
 
     setIsSubmitting(true);
-    addFinanceLog(type, parseFloat(amount), description);
-    await new Promise(resolve => setTimeout(resolve, 300));
+    
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        alert("Verification required for financial data entry.");
+        return;
+      }
 
-    setIsSubmitting(false);
-    setAmount("");
-    setDescription("");
+      const val = parseFloat(amount);
+      const { data, error } = await supabase
+        .from("finance_logs")
+        .insert({
+          user_id: user.id,
+          type,
+          amount: val,
+          description
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      if (data) {
+        addFinanceLog({
+          id: data.id,
+          date: data.created_at,
+          type: data.type as "income" | "expense",
+          amount: data.amount,
+          description: data.description || ""
+        });
+      }
+    } catch (err: any) {
+      alert(`Sync Error: ${err.message}`);
+    } finally {
+      setIsSubmitting(false);
+      setAmount("");
+      setDescription("");
+    }
   };
 
   return (
